@@ -87,6 +87,7 @@ In short: **OpenDocuments is a private AI search engine for your organization's 
 | **OpenDocuments vs local-only scripts** | A production-oriented system with team mode, API access, syncable connectors, backups, and admin tooling |
 
 ### Recent Improvements
+- **Slack connector**: Index public channels as searchable transcripts, with thread replies, resolved author names, and rate-limit-aware syncing
 - **RAG accuracy overhaul**: Structure-preserving chunking, contextual prefixes, HyDE + multi-query retrieval, parent-document recall, proposition augmentation, reranking, and adaptive context fitting
 - **Workspace-scoped team mode**: Admin/chat/document APIs stay inside the authenticated workspace, with shared conversation links plus session and API-key auth support
 - **Backup & restore CLI**: Snapshot SQLite + LanceDB data and recover an instance with one command
@@ -300,6 +301,7 @@ parserFallbacks: {
 | **Google Drive** | Docs, Sheets, Slides, uploaded files | OAuth / Service Account | Polling |
 | **Amazon S3 / Google Cloud Storage** | Any supported format in buckets | AWS / GCP credentials | Polling |
 | **Confluence** | Wiki pages across spaces | API Token + Email | Polling |
+| **Slack** | Messages and thread replies in channels the app has joined | Bot Token | Polling |
 | **Swagger / OpenAPI** | API endpoints with parameters and schemas | None (public specs) | Manual |
 | **Web Crawler** | Any URL you register | Optional (cookies/headers) | Periodic |
 | **Web Search (Tavily)** | Real-time web results merged into answers | Tavily API Key | Query-time |
@@ -623,13 +625,13 @@ npm run dev      # Watch mode
 | Package | Role | Tests |
 |---------|------|-------|
 | `@opendocuments/core` | Plugin system, RAG engine, ingest pipeline, storage, auth, security | 437 |
-| `@opendocuments/server` | HTTP API (Hono), MCP server, auth middleware, widget | 75 |
+| `@opendocuments/server` | HTTP API (Hono), MCP server, auth middleware, widget | 79 |
 | `@opendocuments/cli` | 20 CLI commands (Commander.js) | 9 |
 | `@opendocuments/web` | React SPA with 9 pages (Vite + Tailwind) | -- |
 | `@opendocuments/client` | TypeScript SDK | 5 |
 | 5 model plugins | Ollama, OpenAI, Anthropic, Google, Grok | 40 |
 | 8 parser plugins | PDF, DOCX, XLSX, HTML, Jupyter, Email, Code, PPTX | 40 |
-| 8 connector plugins | GitHub, Notion, GDrive, S3, Confluence, Swagger, WebCrawler, WebSearch | 42 |
+| 9 connector plugins | GitHub, Notion, GDrive, S3, Confluence, Slack, Swagger, WebCrawler, WebSearch | 67 |
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for conventions, test patterns, and plugin development guide.
 
@@ -670,7 +672,7 @@ Yes. When configured with Ollama and local embedding models, OpenDocuments can r
 
 ### What data sources does OpenDocuments support?
 
-OpenDocuments supports local files, file uploads, GitHub, Notion, Google Drive, Amazon S3, Google Cloud Storage, Confluence, Swagger/OpenAPI specs, registered web pages, and Tavily-backed web search.
+OpenDocuments supports local files, file uploads, GitHub, Notion, Google Drive, Amazon S3, Google Cloud Storage, Confluence, Slack channels, Swagger/OpenAPI specs, registered web pages, and Tavily-backed web search.
 
 ### What file formats can OpenDocuments index?
 
