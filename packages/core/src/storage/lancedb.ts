@@ -31,9 +31,7 @@ function buildWhereClause(filter: Record<string, string | number | boolean>): st
 
 function buildIdWhereClause(ids: string[]): string {
   if (ids.length === 0) return ''
-  return ids
-    .map((id) => `id = '${sanitizeFilterValue(id)}'`)
-    .join(' OR ')
+  return `id IN (${ids.map((id) => `'${sanitizeFilterValue(id)}'`).join(', ')})`
 }
 
 /**
@@ -107,6 +105,8 @@ export async function createLanceDB(dataDir: string): Promise<VectorDB> {
     },
 
     async upsert(collectionName: string, documents: VectorDocument[]): Promise<void> {
+      if (documents.length === 0) return
+
       const table = await db.openTable(collectionName)
       const rows = documents.map(d => {
         // Extract promoted fields from metadata, put the rest in metadata_json
@@ -129,14 +129,9 @@ export async function createLanceDB(dataDir: string): Promise<VectorDB> {
         }
       })
 
-      // Delete existing IDs first (upsert semantics), then add new ones
-      for (const doc of documents) {
-        try {
-          await table.delete(`id = "${escapeDoubleQuotes(doc.id)}"`)
-        } catch {
-          // ID doesn't exist yet, that's fine
-        }
-      }
+      // Delete all previous copies in one operation. A merge on id does not
+      // collapse duplicate ids already stored by the older upsert path.
+      await table.delete(buildIdWhereClause([...new Set(documents.map(doc => doc.id))]))
       await table.add(rows)
     },
 
