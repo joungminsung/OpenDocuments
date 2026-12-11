@@ -1,3 +1,4 @@
+import { connect } from '@lancedb/lancedb'
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { createLanceDB } from '../../src/storage/lancedb.js'
 import type { VectorDB } from '../../src/storage/vector-db.js'
@@ -28,6 +29,45 @@ describe('LanceDB VectorDB', () => {
     ])
     const count = await vectorDb.count(COLLECTION)
     expect(count).toBe(2)
+  })
+
+  it('inserts and replaces one batch without deleting each id separately', async () => {
+    const document = (id: string, content: string) => ({
+      id, content, embedding: [1, 0, 0], metadata: { workspace_id: 'test' },
+    })
+    await vectorDb.upsert(COLLECTION, [document('old', 'before'), document('kept', 'unchanged')])
+
+    const connection = await connect(tempDir)
+    try {
+      const before = await (await connection.openTable(COLLECTION)).version()
+      await vectorDb.upsert(COLLECTION, [
+        document('old', 'after'),
+        document('new-1', 'added 1'),
+        document('new-2', 'added 2'),
+      ])
+      const after = await (await connection.openTable(COLLECTION)).version()
+      expect(after - before).toBe(2)
+      const rows = await vectorDb.getByIds(COLLECTION, ['old', 'kept', 'new-1', 'new-2'])
+      expect(Object.fromEntries(rows.map(row => [row.id, row.content]))).toEqual({
+        old: 'after', kept: 'unchanged', 'new-1': 'added 1', 'new-2': 'added 2',
+      })
+      expect(await vectorDb.count(COLLECTION)).toBe(4)
+    } finally {
+      connection.close()
+    }
+  })
+
+  it('replaces duplicate stored ids without keeping stale copies', async () => {
+    const document = (id: string, content: string) => ({
+      id, content, embedding: [1, 0, 0], metadata: {},
+    })
+    const id = "author's-chunk"
+    await vectorDb.upsert(COLLECTION, [document(id, 'old-1'), document(id, 'old-2')])
+    expect(await vectorDb.count(COLLECTION)).toBe(2)
+
+    await vectorDb.upsert(COLLECTION, [document(id, 'new')])
+    expect(await vectorDb.count(COLLECTION)).toBe(1)
+    expect(await vectorDb.getByIds(COLLECTION, [id])).toMatchObject([{ id, content: 'new' }])
   })
 
   it('rejects an embedding dimension change before the first query', async () => {
